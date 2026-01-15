@@ -1,0 +1,44 @@
+version: '3.8'
+
+services:
+  postgres:
+    image: postgres:16-alpine
+    container_name: oriontek-postgres
+    environment:
+      POSTGRES_DB: oriontek_customers
+      POSTGRES_USER: oriontek
+      POSTGRES_PASSWORD: oriontek_secret
+    ports:
+      - "5433:5432"
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+      - ./init-scripts:/docker-entrypoint-initdb.d
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U oriontek -d oriontek_customers"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    networks:
+      - oriontek-network
+
+  app:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: oriontek-app
+    depends_on:
+      postgres:
+        condition: service_healthy
+    environment:
+      SPRING_PROFILES_ACTIVE: docker
+    ports:
+      - "8080:8080"
+    networks:
+      - oriontek-network
+
+volumes:
+  postgres_data:
+
+networks:
+  oriontek-network:
+    driver: bridge
